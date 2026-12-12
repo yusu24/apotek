@@ -88,9 +88,31 @@
                         </div>
                     </label>
                 </div>
+
+                <!-- Print Mode Setting -->
+                <div class="border-t border-gray-100 pt-5 mt-6">
+                    <label class="block text-xs font-bold text-gray-700 mb-3 uppercase tracking-wider">Mode Cetak Struk</label>
+                    <div class="space-y-3">
+                        <label class="flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer hover:bg-gray-50 {{ $pos_print_mode === 'graphic' ? 'border-blue-600 bg-blue-50' : 'border-gray-100' }}">
+                            <input type="radio" wire:model.live="pos_print_mode" value="graphic" class="mt-1 text-blue-600 focus:ring-blue-500">
+                            <div>
+                                <span class="block text-sm font-bold text-gray-800">Grafis (Standar / PDF)</span>
+                                <span class="text-[10px] text-gray-500">Untuk driver grafis thermal (POS-58/80, Epson, Xprinter) atau printer A4.</span>
+                            </div>
+                        </label>
+
+                        <label class="flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer hover:bg-gray-50 {{ $pos_print_mode === 'text' ? 'border-blue-600 bg-blue-50' : 'border-gray-100' }}">
+                            <input type="radio" wire:model.live="pos_print_mode" value="text" class="mt-1 text-blue-600 focus:ring-blue-500">
+                            <div>
+                                <span class="block text-sm font-bold text-gray-800">Teks Thermal (Generic / Text Only)</span>
+                                <span class="text-[10px] text-gray-500">Untuk printer thermal yang memakai driver Generic / Text Only (format rata kolom 32/48 karakter).</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
                 
-                <p class="mt-6 text-[10px] text-gray-400 leading-relaxed italic border-t border-gray-100 pt-4">
-                    * Pilih ukuran yang sesuai dengan printer thermal (58mm/80mm) atau printer kantor (A4) Anda.
+                <p class="mt-5 text-[10px] text-gray-400 leading-relaxed italic border-t border-gray-100 pt-4">
+                    * Pilih ukuran kertas dan mode cetak yang sesuai dengan driver printer thermal (58mm/80mm) atau printer kantor (A4) Anda.
                 </p>
             </div>
 

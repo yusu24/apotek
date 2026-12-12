@@ -2,12 +2,13 @@
     @php
         $ppnRate = \App\Models\Setting::get('pos_ppn_rate', 11);
         $isA4 = $paperSize === 'A4';
+        $isTextMode = ($printMode ?? 'graphic') === 'text';
         $storeName = \App\Models\Setting::get('store_name', config('app.name', 'Apotek'));
         $storeAddress = \App\Models\Setting::get('store_address', 'Jl. Raya Apotek No. 123');
         $storePhone = \App\Models\Setting::get('store_phone', '0812-3456-7890');
         $taxId = \App\Models\Setting::get('store_tax_id');
         $companyName = \App\Models\Setting::get('store_bank_holder');
-        $footerNote = \App\Models\Setting::get('store_footer_note', "Terima Kasih - Semoga Cepat Sembuh\nBarang yang sudah dibeli\ntidak dapat ditukar/dikembalikan");
+        $footerNote = \App\Models\Setting::get('store_footer_note') ?: "Terima Kasih - Semoga Cepat Sembuh\nBarang yang sudah dibeli\ntidak dapat ditukar/dikembalikan";
 
         $patientName = $sale->patient_name ?: ($sale->customer->name ?? '-');
         $jenisObat = $sale->saleItems
@@ -21,6 +22,21 @@
     @endphp
 
     <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        @page {
+            @if($paperSize === 'A4')
+                size: A4 portrait;
+                margin: 10mm;
+            @elseif($paperSize === '80mm')
+                size: 80mm auto;
+                margin: 0;
+            @else
+                size: 58mm auto;
+                margin: 0;
+            @endif
+        }
         body, html {
             background-color: #fff !important;
             color: #000 !important;
@@ -108,6 +124,7 @@
         .totals-value {
             text-align: right;
             width: 45%;
+            white-space: nowrap;
         }
         .footer {
             margin-top: 10px;
@@ -120,15 +137,28 @@
         .footer-note {
             white-space: pre-line;
         }
+        .thermal-text-receipt {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: {{ $isA4 ? '12px' : ($paperSize === '80mm' ? '10.5px' : '10px') }};
+            line-height: 1.35;
+            white-space: pre;
+            margin: 0 auto;
+            color: #000;
+        }
 
         @media print {
             .no-print { display: none !important; }
+            html {
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #fff !important;
+            }
             body {
                 padding: 0 !important;
                 margin: 0 !important;
+                background: #fff !important;
                 @if($paperSize === 'A4')
-                    width: 210mm !important;
-                    padding: 10mm !important;
+                    width: 100% !important;
                     font-size: 12px !important;
                 @elseif($paperSize === '80mm')
                     width: 80mm !important;
@@ -136,7 +166,7 @@
                     font-size: 11px !important;
                 @else
                     width: 58mm !important;
-                    padding: 1.5mm 2mm !important;
+                    padding: 2mm 3mm !important;
                     font-size: 10px !important;
                 @endif
             }
@@ -151,9 +181,18 @@
             .totals-table { font-size: {{ $isA4 ? '12px' : ($paperSize === '80mm' ? '11px' : '9.5px') }} !important; }
             .item-note, .item-discount-note { font-size: {{ $isA4 ? '10px' : '8.5px' }} !important; }
             .footer { font-size: {{ $isA4 ? '11.5px' : ($paperSize === '80mm' ? '10.5px' : '9px') }} !important; }
+            .thermal-text-receipt {
+                font-size: {{ $isA4 ? '12px' : ($paperSize === '80mm' ? '9.5px' : '9px') }} !important;
+                line-height: 1.3 !important;
+            }
         }
     </style>
 
+    @if($isTextMode)
+    <div class="receipt-container">
+        <pre class="thermal-text-receipt">{{ \App\Services\ThermalReceiptFormatter::format($sale, $paperSize) }}</pre>
+    </div>
+    @else
     <div class="receipt-container">
         <!-- Header (Rata Kiri seperti contoh struk) -->
         <div class="header">
@@ -239,8 +278,8 @@
                                 <div class="item-discount-note">(Disc: -{{ number_format($item->discount_amount * $item->quantity, 0, ',', '.') }})</div>
                             @endif
                         </td>
-                        <td class="text-center" style="white-space: nowrap;">{{ $qtyFormatted }} {{ $unitShort }}</td>
-                        <td class="text-right">{{ number_format($item->subtotal, 0, ',', '.') }}</td>
+                        <td class="text-center" style="white-space: nowrap; padding-left: 3px; padding-right: 3px;">{{ $qtyFormatted }} {{ $unitShort }}</td>
+                        <td class="text-right" style="white-space: nowrap;">{{ number_format($item->subtotal, 0, ',', '.') }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -328,4 +367,5 @@
             <div class="footer-note">{{ $footerNote }}</div>
         </div>
     </div>
+    @endif
 </div>

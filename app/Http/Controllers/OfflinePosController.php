@@ -77,6 +77,8 @@ class OfflinePosController extends Controller
             'ppn_rate' => (float) Setting::get('pos_ppn_rate', 11),
             'ppn_mode' => Setting::get('pos_ppn_mode', 'off'),
             'paper_size' => Setting::get('pos_paper_size', '58mm'),
+            'print_mode' => Setting::get('pos_print_mode', 'graphic'),
+            'store_footer_note' => Setting::get('store_footer_note') ?: "Terima Kasih - Semoga Cepat Sembuh\nBarang yang sudah dibeli\ntidak dapat ditukar/dikembalikan",
             'cashier_id' => Auth::id() ?? 1,
             'cashier_name' => Auth::user()->name ?? 'Kasir',
             'synced_at' => now()->toIso8601String(),

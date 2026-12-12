@@ -60,7 +60,7 @@
         $storePhone = \App\Models\Setting::get('store_phone') ?? '0812-3456-7890';
         $taxId = \App\Models\Setting::get('store_tax_id');
         $companyName = \App\Models\Setting::get('store_bank_holder');
-        $footerNote = \App\Models\Setting::get('store_footer_note', "Terima Kasih - Semoga Cepat Sembuh\nBarang yang sudah dibeli\ntidak dapat ditukar/dikembalikan");
+        $footerNote = \App\Models\Setting::get('store_footer_note') ?: "Terima Kasih - Semoga Cepat Sembuh\nBarang yang sudah dibeli\ntidak dapat ditukar/dikembalikan";
 
         $patientName = $sale->patient_name ?: ($sale->customer->name ?? '-');
         $jenisObat = $sale->saleItems

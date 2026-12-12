@@ -412,7 +412,10 @@
 
             <!-- Printable Receipt Content -->
             <div id="offline-receipt-print-area" class="p-4 overflow-y-auto text-xs text-gray-900 bg-white" style="font-family: Arial, Helvetica, sans-serif; line-height: 1.35;">
-                <template x-if="completedOfflineTx">
+                <template x-if="completedOfflineTx && catalog.settings.print_mode === 'text'">
+                    <pre style="font-family: 'Courier New', Courier, monospace; font-size: 10px; line-height: 1.35; white-space: pre; margin: 0 auto; color: #000;" x-text="formatOfflineTextReceipt(completedOfflineTx)"></pre>
+                </template>
+                <template x-if="completedOfflineTx && catalog.settings.print_mode !== 'text'">
                     <div>
                         <div class="text-left pb-2 mb-2" style="border-bottom: 1px dashed #000;">
                             <p class="text-xs" x-text="catalog.settings.store_name || 'APOTEK'"></p>
@@ -1046,16 +1049,27 @@
                 printOfflineReceipt() {
                     const content = document.getElementById('offline-receipt-print-area');
                     if (!content) return;
+                    const paperSize = (this.catalog && this.catalog.settings && this.catalog.settings.paper_size) ? this.catalog.settings.paper_size : '58mm';
+                    const isTextMode = (this.catalog && this.catalog.settings && this.catalog.settings.print_mode === 'text');
+                    const pageCss = paperSize === 'A4'
+                        ? '@page { size: A4 portrait; margin: 10mm; } body { width: 100%; max-width: 650px; padding: 0; font-size: 12px; }'
+                        : (paperSize === '80mm'
+                            ? '@page { size: 80mm auto; margin: 0; } body { width: 80mm; padding: 2mm 3mm; font-size: ' + (isTextMode ? '9.5px' : '11px') + '; }'
+                            : '@page { size: 58mm auto; margin: 0; } body { width: 58mm; padding: 2mm 3mm; font-size: ' + (isTextMode ? '9px' : '10px') + '; }');
                     const win = window.open('', '_blank', 'width=360,height=600');
                     const htmlOpen = '<' + 'html><' + 'head><' + 'title>Cetak Struk<' + '/title><' + 'style>' +
-                        'body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; line-height: 1.35; width: 58mm; margin: 0 auto; padding: 4px; color: #000; }' +
+                        '*, *::before, *::after { box-sizing: border-box; }' +
+                        pageCss +
+                        'body { font-family: ' + (isTextMode ? "'Courier New', Courier, monospace" : 'Arial, Helvetica, sans-serif') + '; line-height: 1.35; margin: 0 auto; color: #000; background: #fff; }' +
+                        'pre { font-family: \'Courier New\', Courier, monospace; font-size: inherit; line-height: 1.3; white-space: pre; margin: 0; color: #000; }' +
                         'table { width: 100%; border-collapse: collapse; }' +
-                        'td, th { vertical-align: top; padding: 1px 0; font-size: 10.5px; }' +
+                        'td, th { vertical-align: top; padding: 1.5px 0; font-size: inherit; }' +
                         '.text-left { text-align: left; }' +
                         '.text-center { text-align: center; }' +
                         '.text-right { text-align: right; }' +
                         '.uppercase { text-transform: uppercase; }' +
                         '.font-normal { font-weight: normal; }' +
+                        '.whitespace-nowrap { white-space: nowrap; }' +
                         '.pr-1 { padding-right: 4px; }' +
                         '.pr-2 { padding-right: 8px; }' +
                         '.pt-1 { padding-top: 3px; }' +
@@ -1069,6 +1083,100 @@
                     const htmlClose = '<' + '/body><' + '/html>';
                     win.document.write(htmlOpen + content.innerHTML + htmlClose);
                     win.document.close();
+                },
+
+                formatOfflineTextReceipt(tx) {
+                    if (!tx) return '';
+                    const paperSize = (this.catalog && this.catalog.settings && this.catalog.settings.paper_size) ? this.catalog.settings.paper_size : '58mm';
+                    const width = paperSize === 'A4' ? 64 : (paperSize === '80mm' ? 48 : 32);
+                    const div = '-'.repeat(width);
+                    const padR = (s, w) => s.length >= w ? s.slice(0, w) : s + ' '.repeat(w - s.length);
+                    const padL = (s, w) => s.length >= w ? s : ' '.repeat(w - s.length) + s;
+                    const wrap = (txt, w) => {
+                        const out = [];
+                        for (const para of String(txt || '').replace(/\r\n?/g, '\n').split('\n')) {
+                            const cleaned = para.trim().replace(/\s+/g, ' ');
+                            if (!cleaned) continue;
+                            let cur = '';
+                            for (let word of cleaned.split(' ')) {
+                                while (word.length > w) {
+                                    if (cur) { out.push(cur); cur = ''; }
+                                    out.push(word.slice(0, w));
+                                    word = word.slice(w);
+                                }
+                                if (!cur) cur = word;
+                                else if (cur.length + 1 + word.length <= w) cur += ' ' + word;
+                                else { out.push(cur); cur = word; }
+                            }
+                            if (cur) out.push(cur);
+                        }
+                        return out;
+                    };
+                    const kv = (label, val) => {
+                        const prefix = padR(label, 11) + ': ';
+                        const vw = Math.max(8, width - prefix.length);
+                        const parts = wrap(val || '-', vw);
+                        const ind = ' '.repeat(prefix.length);
+                        return (parts.length ? parts : ['-']).map((p, i) => (i === 0 ? prefix : ind) + p);
+                    };
+                    const lr = (left, right) => {
+                        if (left.length + 1 + right.length <= width) {
+                            return [left + ' '.repeat(width - left.length - right.length) + right];
+                        }
+                        return [left, padL(right, width)];
+                    };
+                    const center = (line) => line.length >= width ? line : ' '.repeat(Math.floor((width - line.length) / 2)) + line;
+
+                    const lines = [];
+                    lines.push(...wrap(this.catalog.settings.store_name || 'APOTEK', width));
+                    lines.push(...wrap(this.catalog.settings.store_address || '', width));
+                    lines.push(...wrap(this.catalog.settings.store_phone || '', width));
+                    lines.push(div);
+                    lines.push(...kv('No Faktur', tx.invoice_no || '-'));
+                    lines.push(...kv('Tanggal', tx.display_date || '-'));
+                    lines.push(...kv('Nama Pasien', String(tx.new_customer_name || '-').toUpperCase()));
+                    lines.push(...kv('Jns Obat', 'Obat Bebas'));
+                    lines.push(...kv('Petugas', String(this.catalog.settings.cashier_name || 'Kasir').toUpperCase()));
+                    lines.push(div);
+                    lines.push(width >= 48 ? padR('NO NAMA BARANG', width - 17) + padL('QTY', 6) + padL('TOTAL', 11) : 'NO NAMA BARANG     QTY     TOTAL');
+                    lines.push(div);
+
+                    (tx.items || []).forEach((item, idx) => {
+                        const prefix = (idx + 1) + '. ';
+                        const ind = ' '.repeat(prefix.length);
+                        const nameParts = wrap(item.name || '-', Math.max(10, width - prefix.length));
+                        nameParts.forEach((p, i) => lines.push((i === 0 ? prefix : ind) + p));
+                        const qtyStr = (item.qty || 0) + ' ' + (item.unit_name || '');
+                        lines.push(...lr(ind + qtyStr.trim(), this.formatNumber(item.subtotal)));
+                    });
+
+                    lines.push(div);
+                    const lw = width >= 48 ? 28 : 18;
+                    const vw = width - lw;
+                    const totalAfterDisc = Math.max(0, (tx.subtotal || 0) - (tx.global_discount || 0));
+                    const totals = [
+                        ['Sub Total:', this.formatNumber(tx.subtotal)],
+                        ['Diskon:', this.formatNumber(tx.global_discount || 0)],
+                        ['Total:', this.formatNumber(totalAfterDisc)],
+                        ['Pembulatan:', this.formatNumber(tx.rounding || 0)],
+                        ['Grand Total:', this.formatNumber(tx.grand_total)],
+                        ['Donasi:', ''],
+                        ['Bayar:', this.formatNumber(tx.cash_amount)],
+                    ];
+                    if (tx.payment_method === 'cash' && (tx.change_amount || 0) > 0) {
+                        totals.push(['Kembali:', this.formatNumber(tx.change_amount)]);
+                    } else {
+                        totals.push(['Nomor Kartu:', tx.payment_method === 'cash' ? 'TUNAI' : String(tx.payment_method || '').toUpperCase()]);
+                    }
+                    totals.forEach(([l, v]) => lines.push(padL(l, lw) + padL(v, vw)));
+
+                    lines.push(div);
+                    const footerText = this.catalog.settings.store_footer_note || "Terima Kasih - Semoga Cepat Sembuh\nBarang yang sudah dibeli\ntidak dapat ditukar/dikembalikan";
+                    ['Harga Sudah Termasuk PPN', this.catalog.settings.store_address || '', footerText].forEach(b => {
+                        wrap(b, width).forEach(l => lines.push(center(l)));
+                    });
+
+                    return lines.join('\n');
                 },
 
                 formatNumber(num) {
